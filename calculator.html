@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>社保缴纳计算器</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--p:#2563eb;--pl:#eff6ff;--ph:#1d4ed8;--bd:#e5e7eb;--bg:#f0f2f5;--card:#fff;--tx:#111827;--mt:#6b7280;--ok:#059669;--okbg:#ecfdf5;--warn:#d97706;--warnbg:#fffbeb;--err:#dc2626;--errbg:#fef2f2;--sh:0 1px 3px rgba(0,0,0,.06),0 6px 16px rgba(0,0,0,.06)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:#fff;border-bottom:1px solid var(--bd);display:flex;align-items:center;height:52px;padding:0 20px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.nav .logo{width:34px;height:34px;background:var(--p);border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700;margin-right:10px;flex-shrink:0}
+.nav h1{font-size:16px;font-weight:600}.nav .spacer{flex:1}
+.nav-btn{padding:6px 14px;border-radius:7px;font-size:13px;font-weight:500;border:1.5px solid var(--bd);background:#fff;color:var(--tx);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:5px}
+.nav-btn:hover{border-color:var(--p);color:var(--p)}.nav-btn.active{background:var(--p);color:#fff;border-color:var(--p)}
+.nav-btn svg{width:14px;height:14px}.nav-btns{display:flex;gap:8px}
+.page{display:none;padding-top:68px;min-height:100vh}.page.active{display:block}
+.page-calc .inner{max-width:920px;margin:0 auto;padding:0 16px 60px;display:grid;grid-template-columns:380px 1fr;gap:20px}
+@media(max-width:768px){.page-calc .inner{grid-template-columns:1fr}}
+.page-admin .inner{max-width:1100px;margin:0 auto;padding:0 16px 60px}
+.page-batch .inner{max-width:1400px;margin:0 auto;padding:0 16px 60px}
+.card{background:var(--card);border-radius:14px;padding:24px;box-shadow:var(--sh);border:1px solid var(--bd)}
+.card-t{font-size:14px;font-weight:600;color:var(--p);margin-bottom:16px;display:flex;align-items:center;gap:6px}
+.card-t svg{width:15px;height:15px;opacity:.7}
+.fg{margin-bottom:14px}.fg label{display:block;font-size:12px;font-weight:500;color:var(--mt);margin-bottom:5px}
+.fg label .req{color:var(--err);margin-left:2px}
+select,input[type=number],input[type=text],input[type=password]{width:100%;border:1.5px solid var(--bd);border-radius:8px;padding:9px 11px;font-size:13px;color:var(--tx);background:#fff;outline:none;transition:border .2s;appearance:none;-webkit-appearance:none}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:34px}
+select:focus,input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+input[type=text],input[type=password]{appearance:auto;-webkit-appearance:auto}
+.combobox{position:relative;width:100%}
+.combobox-input{width:100%;border:1.5px solid var(--bd);border-radius:8px;padding:9px 34px 9px 11px;font-size:13px;color:var(--tx);background:#fff;outline:none;transition:border .2s;cursor:text}
+.combobox-input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.combobox-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--mt)}
+.combobox-clear{position:absolute;right:30px;top:50%;transform:translateY(-50%);width:16px;height:16px;border:none;background:none;cursor:pointer;color:var(--mt);display:none;align-items:center;justify-content:center;font-size:14px;border-radius:50%;padding:0}
+.combobox-clear:hover{color:var(--err)}.combobox.has-val .combobox-clear{display:flex}
+.combobox-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1.5px solid var(--p);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:500;max-height:260px;overflow-y:auto;display:none}
+.combobox-dropdown.open{display:block}
+.combobox-option{padding:10px 14px;font-size:13px;cursor:pointer;transition:background .12s;border-bottom:1px solid #f3f4f6}
+.combobox-option:last-child{border-bottom:none}
+.combobox-option:hover,.combobox-option.active{background:var(--pl);color:var(--p)}
+.combobox-option mark{background:transparent;color:var(--p);font-weight:600}
+.combobox-empty{padding:14px;font-size:13px;color:var(--mt);text-align:center}
+.empty{text-align:center;padding:50px 20px;color:var(--mt);font-size:13px;line-height:1.9}
+.empty .icon{font-size:44px;margin-bottom:8px;opacity:.5}
+.sc-tag{display:none}
+.base-card{background:linear-gradient(135deg,var(--p),#3b82f6);border-radius:12px;padding:18px 22px;color:#fff;display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.base-card .l{font-size:12px;opacity:.85}.base-card .v{font-size:26px;font-weight:700;margin-top:2px}.base-card .s{font-size:11px;opacity:.7;margin-top:2px}
+.proc-wrap{margin-bottom:14px}
+.proc-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 12px;background:var(--pl);border-radius:9px 9px 0 0;font-size:12px;font-weight:500;color:#1e40af;user-select:none;border:1px solid #bfdbfe;border-bottom:none;transition:background .15s}
+.proc-toggle:hover{background:#dbeafe}.proc-toggle .arr{font-size:10px;transition:transform .25s}.proc-toggle.open .arr{transform:rotate(180deg)}
+.proc-body{display:none;padding:12px 14px;background:var(--pl);border-radius:0 0 9px 9px;font-size:12px;line-height:1.8;color:#1e40af;border:1px solid #bfdbfe;border-top:none}
+.proc-body.open{display:block}.proc-body .st{margin-bottom:2px}.proc-body .st:last-child{font-weight:600;margin-top:3px}
+.sum-bar{background:var(--bg);border-radius:10px;padding:13px 14px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+.sum-i{text-align:center}.sum-i .sl{font-size:10px;color:var(--mt);margin-bottom:3px}.sum-i .sv{font-size:17px;font-weight:700}
+.sv.p{color:var(--err)}.sv.c{color:var(--p)}.sv.t{color:var(--tx)}
+.dtl{margin-bottom:14px}
+.dtl-t{font-size:12px;font-weight:600;color:var(--mt);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:6px}
+.dtl-t .dot{width:6px;height:6px;border-radius:50%}.dot-p{background:var(--err)}.dot-c{background:var(--p)}
+table.dt{width:100%;border-collapse:collapse}
+table.dt th,table.dt td{padding:8px 9px;text-align:left;font-size:12px;border-bottom:1px solid #f3f4f6}
+table.dt th{color:var(--mt);font-weight:500;font-size:11px}
+table.dt tr:last-child td{border-bottom:none}
+table.dt .rc{color:var(--mt)}.table.dt .ac{font-weight:600;text-align:right}
+table.dt tfoot td{font-weight:700;font-size:13px;padding-top:10px;border-top:2px solid var(--bd);border-bottom:none}
+.tot-p{color:var(--err)!important}.tot-c{color:var(--p)!important}
+.edu-note{padding:14px;background:var(--warnbg);border:1px solid #fde68a;border-radius:10px;font-size:12px;color:#92400e;line-height:1.8}
+.min-base-note{padding:8px 12px;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e;margin-bottom:12px}
+.admin-header{margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.admin-header h2{font-size:18px;font-weight:600}.admin-header p{font-size:12px;color:var(--mt)}
+.admin-header-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn-add{padding:8px 14px;background:var(--ok);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .2s}
+.btn-add:hover{background:#047857}
+.btn-upload{padding:8px 14px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .2s}
+.btn-upload:hover{background:#6d28d9}
+.btn-download{padding:8px 14px;background:#0891b2;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:background .2s}
+.btn-download:hover{background:#0e7490}
+.btn-batch-del{padding:8px 14px;background:var(--errbg);color:var(--err);border:1.5px solid #fca5a5;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:none;align-items:center;gap:5px;transition:all .2s}
+.btn-batch-del:hover{background:#fee2e2}.btn-batch-del.visible{display:flex}
+.batch-bar{display:none;padding:10px 16px;background:var(--pl);border-radius:10px;margin-bottom:14px;align-items:center;gap:10px;font-size:13px;color:var(--p);flex-wrap:wrap}
+.batch-bar.visible{display:flex}
+.btn-batch-edit{padding:8px 14px;background:var(--p);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;display:none;align-items:center;gap:5px;transition:background .2s}
+.btn-batch-edit:hover{background:var(--ph)}
+.btn-batch-edit.visible{display:flex}
+.btn-cancel-sel{padding:5px 10px;border-radius:6px;font-size:12px;border:1px solid var(--bd);background:#fff;cursor:pointer;color:var(--mt);margin-left:auto;transition:all .15s}
+.btn-cancel-sel:hover{border-color:var(--err);color:var(--err)}
+.btn-tmpl{padding:8px 14px;background:#f3f4f6;color:var(--mt);border:1.5px solid var(--bd);border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .2s}
+.btn-tmpl:hover{border-color:var(--p);color:var(--p)}
+.admin-table-wrap{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--sh);border:1px solid var(--bd);overflow-x:auto}
+.admin-table{width:100%;border-collapse:collapse;min-width:900px}
+.admin-table th{background:#f8fafc;padding:11px 10px;font-size:12px;font-weight:600;color:var(--mt);text-align:left;border-bottom:1px solid var(--bd)}
+.admin-table td{padding:10px 10px;font-size:13px;border-bottom:1px solid #f3f4f6}
+.admin-table tr:last-child td{border-bottom:none}.admin-table tr:hover td{background:#fafbfc}
+.admin-table tr.selected td{background:#f0fdf4}.admin-table .name-col{font-weight:500;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-table .rate-col{font-size:12px;color:var(--mt);white-space:nowrap}
+.admin-table .custom-val{font-size:13px;color:var(--tx);font-weight:600;white-space:nowrap}.admin-table .act-col{text-align:right;white-space:nowrap}
+.cb-wrap{display:flex;align-items:center;justify-content:center}
+input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--p)}
+.btn-sm{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:500;border:1px solid var(--bd);background:#fff;cursor:pointer;transition:all .15s;margin-left:4px}
+.btn-sm:hover{border-color:var(--p);color:var(--p)}.btn-sm.del{color:var(--err);border-color:#fca5a5}.btn-sm.del:hover{background:var(--errbg);border-color:var(--err)}
+.settings-section{margin-bottom:24px}.settings-note{font-size:11px;color:var(--mt);line-height:1.6;margin-top:6px}
+.setting-item{display:flex;align-items:center;gap:10px}.setting-item label{font-size:13px;font-weight:500;white-space:nowrap;min-width:100px}
+.setting-item input{width:100px;padding:7px 10px;font-size:13px;text-align:center}.setting-item .unit{font-size:12px;color:var(--mt)}
+.btn-save-settings{padding:8px 18px;background:var(--p);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s}
+.btn-save-settings:hover{background:var(--ph)}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:640px){.settings-grid{grid-template-columns:1fr}}
+.pwd-section{margin-top:0}
+.pwd-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 12px;background:#f8fafc;border:1.5px solid var(--bd);border-radius:9px;font-size:13px;font-weight:500;color:var(--tx);user-select:none;transition:all .2s;width:100%}
+.pwd-toggle:hover{border-color:var(--p);color:var(--p)}.pwd-toggle .arr{font-size:10px;margin-left:auto;transition:transform .25s;color:var(--mt)}
+.pwd-toggle.open .arr{transform:rotate(180deg)}.pwd-body{display:none;padding-top:14px}.pwd-body.open{display:block}
+.admin-top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.logout-btn{padding:5px 12px;border-radius:6px;font-size:12px;border:1px solid var(--bd);background:#fff;color:var(--mt);cursor:pointer;display:flex;align-items:center;gap:4px;transition:all .15s}
+.logout-btn:hover{border-color:var(--err);color:var(--err)}
+.modal-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;align-items:center;justify-content:center}
+.modal-mask.open{display:flex}
+.modal{background:#fff;border-radius:16px;width:540px;max-width:96vw;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.15)}
+.modal-hd{padding:18px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+.modal-hd h3{font-size:15px;font-weight:600}
+.modal-close{width:28px;height:28px;border-radius:7px;border:none;background:#f3f4f6;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--mt);transition:background .15s}
+.modal-close:hover{background:#e5e7eb}.modal-bd{padding:20px}
+.modal-ft{padding:14px 20px;border-top:1px solid var(--bd);display:flex;justify-content:flex-end;gap:8px}
+.modal-ft .btn-cancel{padding:8px 16px;border-radius:8px;border:1.5px solid var(--bd);background:#fff;font-size:13px;cursor:pointer;color:var(--mt)}
+.modal-ft .btn-save{padding:8px 16px;border-radius:8px;border:none;background:var(--p);color:#fff;font-size:13px;font-weight:500;cursor:pointer}
+.modal-ft .btn-save:hover{background:var(--ph)}
+.modal-ft .btn-del{padding:8px 16px;border-radius:8px;border:1.5px solid #fca5a5;background:#fff;color:var(--err);font-size:13px;cursor:pointer;margin-right:auto}
+.modal .fg{margin-bottom:12px}.modal .fg label{font-size:12px}.modal .fg input,.modal .fg select{font-size:13px}
+.modal .fg input[type=number]{padding-left:8px}.modal .fg .unit{font-size:11px;color:var(--mt);margin-left:4px}
+.rate-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.rate-header{font-size:11px;font-weight:600;color:var(--p);margin-bottom:8px;padding:4px 0;border-bottom:1px dashed var(--bd)}
+.upload-area{border:2px dashed var(--bd);border-radius:12px;padding:32px 20px;text-align:center;cursor:pointer;transition:all .2s;background:#fafbfc}
+.upload-area:hover,.upload-area.dragover{border-color:var(--p);background:var(--pl)}
+.upload-area .upload-icon{font-size:40px;margin-bottom:8px;opacity:.5}
+.upload-area p{font-size:13px;color:var(--mt);line-height:1.8}.upload-area b{color:var(--p)}
+.upload-preview{margin-top:14px;background:#f8fafc;border-radius:8px;border:1px solid var(--bd);max-height:200px;overflow-y:auto}
+.upload-preview table{width:100%;border-collapse:collapse;font-size:12px}
+.upload-preview th{background:#f1f5f9;padding:6px 8px;text-align:left;font-weight:600;color:var(--mt);position:sticky;top:0}
+.upload-preview td{padding:6px 8px;border-bottom:1px solid #f3f4f6}
+.upload-preview .err-row td{background:#fef2f2;color:var(--err)}
+.upload-hint{font-size:11px;color:var(--mt);margin-top:10px;line-height:1.7;background:#f8fafc;padding:8px 12px;border-radius:8px;border:1px solid var(--bd)}
+.login-overlay{position:fixed;inset:0;z-index:250;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center}
+.login-overlay.open{display:flex}
+.login-box{background:#fff;border-radius:18px;width:380px;max-width:92vw;padding:36px 30px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}
+.login-box .lock-icon{width:52px;height:52px;margin:0 auto 18px;background:var(--pl);border-radius:50%;display:flex;align-items:center;justify-content:center}
+.login-box .lock-icon svg{width:24px;height:24px;color:var(--p)}
+.login-box h2{font-size:18px;font-weight:600;margin-bottom:4px}.login-box p{font-size:12px;color:var(--mt);margin-bottom:24px}
+.login-box .fg{text-align:left;margin-bottom:14px}
+.login-box .login-btn{width:100%;padding:12px;background:var(--p);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s}
+.login-box .login-btn:hover{background:var(--ph)}.login-error{font-size:12px;color:var(--err);margin-top:10px;min-height:18px}
+.login-reset-link{margin-top:16px;font-size:12px;color:var(--mt)}
+.login-reset-link a{color:var(--p);cursor:pointer;text-decoration:none;font-weight:500}.login-reset-link a:hover{text-decoration:underline}
+.login-reset-area{display:none;text-align:left;margin-top:14px;padding:14px;background:#f8fafc;border-radius:10px;border:1px solid var(--bd)}
+.login-reset-area.open{display:block}
+.login-reset-area .fg{margin-bottom:10px}.login-reset-area .fg label{font-size:12px;color:var(--mt);margin-bottom:4px}.login-reset-area .fg input{font-size:13px}
+.btn-login-reset{width:100%;padding:9px;background:var(--warn);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:background .2s}
+.btn-login-reset:hover{background:#b45309}
+.btn-calc{width:100%;padding:12px;background:var(--p);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,transform .1s}
+.btn-calc:hover{background:var(--ph)}.btn-calc:active{transform:scale(.98)}.btn-calc:disabled{background:#93c5fd;cursor:not-allowed}
+.btn-reset{width:100%;padding:9px;background:transparent;color:var(--mt);border:1.5px solid var(--bd);border-radius:9px;font-size:12px;cursor:pointer;margin-top:7px;transition:all .2s}
+.btn-reset:hover{border-color:var(--p);color:var(--p)}
+.bedit-field-list{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:16px}
+.bedit-field-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--bd);border-radius:8px;cursor:pointer;transition:all .15s;background:#fafbfc}
+.bedit-field-item:hover{border-color:var(--p);background:var(--pl)}.bedit-field-item.selected{border-color:var(--p);background:var(--pl)}
+.bedit-field-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--p);flex-shrink:0;cursor:pointer}
+.bedit-field-item label{font-size:12px;font-weight:500;cursor:pointer;flex:1}
+.bedit-values{background:#f8fafc;border-radius:10px;border:1px solid var(--bd);padding:14px;margin-top:4px}
+.bedit-val-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}.bedit-val-row:last-child{margin-bottom:0}
+.bedit-val-row label{font-size:12px;font-weight:500;width:120px;flex-shrink:0}
+.bedit-val-row input{flex:1;max-width:120px;padding:7px 10px;font-size:13px;border:1.5px solid var(--bd);border-radius:7px;outline:none}
+.bedit-val-row input:focus{border-color:var(--p)}.bedit-val-row .unit{font-size:11px;color:var(--mt)}
+.batch-top{display:grid;grid-template-columns:1fr auto;gap:16px;margin-bottom:20px;align-items:end}
+.batch-top .card{margin-bottom:0}
+.batch-entry-form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:900px){.batch-entry-form{grid-template-columns:1fr 1fr}}
+.batch-entry-form .fg{margin-bottom:0}
+.batch-btns{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.btn-batch-calc{padding:10px 24px;background:var(--p);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .2s}
+.btn-batch-calc:hover{background:var(--ph)}.btn-batch-calc:disabled{background:#93c5fd;cursor:not-allowed}
+.btn-batch-clear{padding:10px 18px;background:#f3f4f6;color:var(--mt);border:1.5px solid var(--bd);border-radius:9px;font-size:13px;cursor:pointer;transition:all .2s}
+.btn-batch-clear:hover{border-color:var(--err);color:var(--err)}
+.btn-batch-dl{padding:10px 18px;background:var(--okbg);color:var(--ok);border:1.5px solid #a7f3d0;border-radius:9px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px;transition:all .2s}
+.btn-batch-dl:hover{background:#d1fae5}
+.bemp-table-wrap{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--sh);border:1px solid var(--bd);overflow-x:auto;margin-bottom:20px}
+.bemp-table{width:100%;border-collapse:collapse;min-width:1200px;font-size:12px}
+.bemp-table th{background:#f8fafc;padding:10px 8px;font-size:11px;font-weight:600;color:var(--mt);text-align:center;border-bottom:1px solid var(--bd);white-space:nowrap}
+.bemp-table th.left{text-align:left}
+.bemp-table td{padding:9px 8px;text-align:center;border-bottom:1px solid #f3f4f6;white-space:nowrap}
+.bemp-table td.left{text-align:left}.bemp-table tr:hover td{background:#fafbfc}
+.bemp-table .grp-hd td{background:var(--pl);font-weight:600;color:var(--p);font-size:12px;padding:8px;border-bottom:2px solid #bfdbfe}
+.bemp-table .sum-row td{font-weight:700;background:#f0fdf4;border-top:2px solid var(--bd)}
+.bemp-table .grand-row td{font-weight:700;background:#dbeafe;border-top:2px solid var(--bd);font-size:13px}
+.bemp-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.bemp-table .emp-name{font-weight:500;max-width:80px;overflow:hidden;text-overflow:ellipsis}
+.bemp-table .del-row{cursor:pointer;color:var(--mt);font-size:14px}.bemp-table .del-row:hover{color:var(--err)}
+.bemp-empty{text-align:center;padding:60px 20px;color:var(--mt);font-size:14px}
+.bemp-empty .icon{font-size:48px;margin-bottom:10px;opacity:.4}
+.bemp-count{font-size:12px;color:var(--mt);margin-bottom:8px}.bemp-count b{color:var(--p)}
+.summary-card{background:var(--card);border-radius:14px;padding:24px;box-shadow:var(--sh);border:1px solid var(--bd);margin-bottom:20px}
+.summary-card h3{font-size:15px;font-weight:600;color:var(--tx);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.summary-card h3 svg{width:16px;height:16px;color:var(--p)}
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:300;padding:10px 24px;border-radius:10px;font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.15);opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap}
+.toast.show{opacity:1}.toast.s{background:#059669;color:#fff}.toast.e{background:#dc2626;color:#fff}.toast.w{background:#d97706;color:#fff}
+.log-section{margin-top:24px}
+.log-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 12px;background:var(--pl);border-radius:9px 9px 0 0;font-size:12px;font-weight:500;color:#1e40af;user-select:none;border:1px solid #bfdbfe;border-bottom:none;transition:background .15s}
+.log-toggle:hover{background:#dbeafe}.log-toggle .arr{font-size:10px;transition:transform .25s;margin-left:auto}
+.log-toggle.open .arr{transform:rotate(180deg)}
+.log-body{display:none;background:var(--card);border-radius:0 0 9px 9px;border:1px solid var(--bd);overflow:hidden;box-shadow:var(--sh)}
+.log-body.open{display:block}
+.log-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px}
+.log-header h3{font-size:15px;font-weight:600}
+.log-table-wrap{overflow-x:auto}
+.log-table{width:100%;border-collapse:collapse;min-width:700px}
+.log-table th{background:#f8fafc;padding:10px 10px;font-size:12px;font-weight:600;color:var(--mt);text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
+.log-table td{padding:9px 10px;font-size:12px;border-bottom:1px solid #f3f4f6}
+.log-table tr:last-child td{border-bottom:none}.log-table tr:hover td{background:#fafbfc}
+.log-action-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500;line-height:1.6}
+.log-action-tag.add{background:#ecfdf5;color:#059669}
+.log-action-tag.edit{background:#eff6ff;color:#2563eb}
+.log-action-tag.del{background:#fef2f2;color:#dc2626}
+.log-action-tag.batch{background:#fef3c7;color:#92400e}
+.log-action-tag.sys{background:#f3e8ff;color:#7c3aed}
+.log-detail{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mt)}
+.btn-log-clear{padding:6px 14px;border-radius:7px;font-size:12px;font-weight:500;border:1.5px solid #fca5a5;background:#fff;color:var(--err);cursor:pointer;transition:all .15s}
+.btn-log-clear:hover{background:var(--errbg)}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="logo">社</div>
+  <h1>社保缴纳计算器</h1>
+  <div class="spacer"></div>
+  <div class="nav-btns">
+    <button class="nav-btn active" onclick="showPage('calc')" id="navCalc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="10" y2="18"/><line x1="14" y1="18" x2="16" y2="18"/></svg>计算器</button>
+    <button class="nav-btn" onclick="showPage('batch')" id="navBatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>批量核算</button>
+    <button class="nav-btn" onclick="tryAdmin()" id="navAdmin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>后台管理</button>
+  </div>
+</nav>
+
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="lock-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    <h2>后台管理登录</h2><p>请输入管理员密码</p>
+    <div class="fg"><label>密码</label><input type="password" id="loginPass" placeholder="请输入管理员密码" autocomplete="current-password" /></div>
+    <button class="login-btn" onclick="doLogin()">登 录</button>
+    <div class="login-error" id="loginError"></div>
+    <div class="login-reset-link"><a onclick="toggleLoginReset()">忘记密码？重置密码</a></div>
+    <div class="login-reset-area" id="loginResetArea">
+      <div class="fg"><label>系统重置密码</label><input type="password" id="loginResetPass" placeholder="请输入系统重置密码" /></div>
+      <button class="btn-login-reset" onclick="doLoginReset()">重置并登录</button>
+    </div>
+  </div>
+</div>
+
+<div class="page page-calc active" id="pageCalc">
+  <div class="inner">
+    <div class="card">
+      <div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>员工信息录入</div>
+      <div class="fg"><label>缴纳单位 <span class="req">*</span></label><div class="combobox" id="cmbCompany"><input type="text" class="combobox-input" id="cmbInput" placeholder="输入名称搜索缴纳单位..." autocomplete="off" /><button class="combobox-clear" id="cmbClear" onclick="clearCompany()" title="clear">×</button><svg class="combobox-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg><div class="combobox-dropdown" id="cmbDropdown"></div></div><input type="hidden" id="selCompany" /></div>
+      <div class="fg"><label>岗位类别 <span class="req">*</span></label><select id="selJob"><option value="">- 请选择 -</option></select></div>
+      <div id="jobInfo" style="display:none"><div style="margin-bottom:12px"><span id="bdgLevel" style="padding:3px 9px;border-radius:16px;font-size:11px;font-weight:500;background:var(--pl);color:var(--p)"></span></div></div>
+      <div class="fg"><label>员工月均工资 <span class="req">*</span></label><input type="number" id="inputWage" placeholder="请输入月均工资（元）" min="1" step="100" /></div>
+      <button class="btn-calc" onclick="doCalc()">立即计算</button>
+      <button class="btn-reset" onclick="doReset()">重置</button>
+    </div>
+    <div class="card" id="resultCard">
+      <div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>计算结果</div>
+      <div class="empty" id="emptyHint"><div class="icon">📋</div>请在左侧填写员工信息<br />点击「立即计算」后显示结果</div>
+      <div id="resultArea" style="display:none">
+        <span id="scTag" class="sc-tag"></span>
+        <div class="base-card"><div><div class="l">员工社保缴纳基数</div><div class="v" id="baseVal"></div><div class="s" id="baseSub"></div></div><div style="font-size:32px;opacity:.25">🛡</div></div>
+        <div class="min-base-note" id="minBaseNote" style="display:none">⚠️ 员工社保缴纳基数已按最低基数核算。</div>
+        <div class="proc-wrap"><div class="proc-toggle" id="procToggle" onclick="toggleProc()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>推导过程<span style="flex:1"></span><span class="arr">▼</span></div><div class="proc-body" id="procBody"></div></div>
+        <div class="sum-bar"><div class="sum-i"><div class="sl">个人每月扣款</div><div class="sv p" id="sP"></div></div><div class="sum-i"><div class="sl">单位每月缴纳</div><div class="sv c" id="sC"></div></div><div class="sum-i"><div class="sl">合计月缴</div><div class="sv t" id="sT"></div></div></div>
+        <div class="dtl"><div class="dtl-t"><span class="dot dot-p"></span>个人每月扣款明细</div><table class="dt"><thead><tr><th>险种</th><th>个人费率</th><th class="ac">金额（元）</th></tr></thead><tbody id="pRows"></tbody><tfoot><tr><td colspan="2" style="font-weight:700">合计</td><td class="ac tot-p" id="pTot"></td></tr></tfoot></table></div>
+        <div class="dtl"><div class="dtl-t"><span class="dot dot-c"></span>单位每月缴纳明细</div><table class="dt"><thead><tr><th>险种</th><th>单位费率</th><th class="ac">金额（元）</th></tr></thead><tbody id="cRows"></tbody><tfoot><tr><td colspan="2" style="font-weight:700">合计</td><td class="ac tot-c" id="cTot"></td></tr></tfoot></table></div>
+      </div>
+      <div id="eduNote" style="display:none" class="edu-note"><b>📌 事业养老保险参缴人员</b><br />该岗位类别按教育局官方核定标准执行，无法自动计算。</div>
+    </div>
+  </div>
+</div>
+
+<div class="page page-batch" id="pageBatch">
+  <div class="inner">
+    <div class="batch-top">
+      <div class="card" style="flex:1">
+        <div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>添加员工</div>
+        <div class="batch-entry-form">
+          <div class="fg"><label>工号</label><input type="text" id="beEmpId" placeholder="选填" /></div>
+          <div class="fg"><label>姓名 <span class="req">*</span></label><input type="text" id="beName" placeholder="必填" /></div>
+          <div class="fg"><label>缴纳单位 <span class="req">*</span></label><select id="beCompany"><option value="">选择单位</option></select></div>
+          <div class="fg"><label>岗位类别 <span class="req">*</span></label><select id="beJob"><option value="">请选择岗位类别</option></select></div>
+          <div class="fg"><label>月均工资 <span class="req">*</span></label><input type="number" id="beWage" placeholder="元" min="1" /></div>
+          <div><button class="btn-add" onclick="addBatchEmployee()" style="height:37px;margin-bottom:0">添加</button></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn-upload" onclick="openEmpUploadModal()" style="white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Excel 上传</button>
+        <button class="btn-tmpl" onclick="downloadEmpTemplate()" style="white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>下载模板</button>
+      </div>
+    </div>
+    <div class="batch-btns">
+      <button class="btn-batch-calc" id="btnBatchCalc" onclick="calcAllBatch()" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>批量计算</button>
+      <button class="btn-batch-clear" onclick="clearAllBatch()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>清空列表</button>
+      <button class="btn-batch-dl" id="btnBatchDl" onclick="downloadBatchResult()" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>下载明细</button>
+      <button class="btn-batch-dl" id="btnBatchSummary" onclick="downloadBatchSummary()" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>下载汇总</button>
+    </div>
+    <div class="bemp-count" id="bempCount"></div>
+    <div id="bempContent"><div class="bemp-empty" id="bempEmpty"><div class="icon">👥</div>请通过单条添加或 Excel 上传导入员工信息<br />然后点击「批量计算」</div></div>
+  </div>
+</div>
+
+<div class="page page-admin" id="pageAdmin"><div class="inner">
+  <div class="admin-top-bar"><div></div><button class="logout-btn" onclick="doLogout()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>退出管理</button></div>
+  <div class="card settings-section"><div class="card-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>系统参数设置</div>
+    <div class="settings-grid"><div>
+      <p style="font-size:12px;color:var(--mt);margin-bottom:10px">全局默认值：新增单位时自动继承。</p>
+      <div class="setting-item" style="margin-bottom:10px"><label>默认最低社保基数</label><input type="number" id="cfgMinBase" step="1" min="0" style="width:100px" /><span class="unit">元/月</span></div>
+      <div class="setting-item" style="margin-top:14px;margin-bottom:10px"><label>默认夯实率阈值</label><input type="number" id="cfgThreshold" step="1" min="1" max="100" style="width:80px" /><span class="unit">%</span></div>
+      <button class="btn-save-settings" style="margin-top:12px" onclick="saveSettings()">保存默认值</button>
+    </div><div>
+      <div class="pwd-section" style="margin-bottom:14px"><button class="pwd-toggle" id="pwdToggle" onclick="togglePwd('pwdBody','pwdToggle')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>修改管理员密码<span class="arr">▼</span></button>
+        <div class="pwd-body" id="pwdBody"><div class="fg" style="margin-top:12px"><label style="font-size:12px;color:var(--mt)">当前密码</label><input type="password" id="cfgOldPwd" placeholder="当前密码" style="margin-bottom:8px" /></div><div class="fg"><label style="font-size:12px;color:var(--mt)">新密码（至少4位）</label><input type="password" id="cfgNewPwd" placeholder="新密码" style="margin-bottom:8px" /></div><div class="fg"><label style="font-size:12px;color:var(--mt)">确认新密码</label><input type="password" id="cfgNewPwd2" placeholder="再次输入" style="margin-bottom:10px" /></div><button class="btn-save-settings" onclick="changePassword()">确认修改密码</button></div>
+      </div>
+      <div class="pwd-section"><button class="pwd-toggle" id="resetPwdToggle" onclick="togglePwd('resetPwdBody','resetPwdToggle')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>重置管理员密码<span class="arr">▼</span></button>
+        <div class="pwd-body" id="resetPwdBody"><p style="font-size:12px;color:var(--mt);margin-bottom:12px">输入系统重置密码后，密码恢复为初始默认值。</p><div class="fg"><label style="font-size:12px;color:var(--mt)">系统重置密码</label><input type="password" id="cfgResetPwd" placeholder="系统重置密码" style="margin-bottom:10px" /></div><button class="btn-save-settings" style="background:var(--warn)" onclick="resetPassword()">重置为默认密码</button></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="admin-header"><div><h2>缴纳单位管理</h2><p>管理各缴纳单位的社平基数、社保费率及夯实率阈值</p></div>
+    <div class="admin-header-btns">
+      <button class="btn-batch-del" id="btnBatchDel" onclick="batchDelete()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>批量删除</button>
+      <button class="btn-tmpl" onclick="downloadTemplate()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>下载模板</button>
+      <button class="btn-upload" onclick="openUploadModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>批量上传</button>
+      <button class="btn-download" onclick="downloadCompanyData()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>批量下载</button>
+      <button class="btn-add" onclick="openCompanyModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>新增缴纳单位</button>
+    </div>
+  </div>
+  <div class="batch-bar" id="batchBar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>已选择 <span class="cnt" id="selCountLbl">0</span> 条<button class="btn-batch-edit" id="btnBatchEdit" onclick="openBatchEditModal()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>批量修改</button><button class="cancel-sel" onclick="clearSelection()">取消选择</button></div>
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th style="width:36px;text-align:center"><input type="checkbox" id="chkAll" onchange="toggleAllCheck(this)" /></th><th style="width:36px">#</th><th>单位名称</th><th style="text-align:right">社平基数</th><th style="text-align:center">最低基数</th><th style="text-align:center">夯实率阈值</th><th colspan="4" style="text-align:center">单位费率</th><th colspan="3" style="text-align:center">个人费率</th><th style="text-align:right">操作</th></tr><tr><th></th><th></th><th></th><th></th><th></th><th></th><th class="rate-col">养老</th><th class="rate-col">医疗</th><th class="rate-col">工伤</th><th class="rate-col">失业</th><th class="rate-col">养老</th><th class="rate-col">医疗</th><th class="rate-col">失业</th><th></th></tr></thead><tbody id="adminTbody"></tbody></table></div>
+  <div class="log-section"><button class="log-toggle" id="logToggle" onclick="toggleLog()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>操作记录<span style="flex:1"></span><span class="arr">▼</span></button><div class="log-body" id="logBody"><div class="log-header"><h3></h3><button class="btn-log-clear" onclick="clearOperationLogs()" id="btnLogClear" style="display:none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>清空记录</button></div><div class="log-table-wrap"><table class="log-table"><thead><tr><th style="width:40px">#</th><th style="width:155px">操作时间</th><th style="width:100px">操作类型</th><th>操作对象</th><th>详情</th></tr></thead><tbody id="logTbody"><tr><td colspan="5" style="text-align:center;color:var(--mt);padding:30px">暂无操作记录</td></tr></tbody></table></div></div></div>
+</div></div>
+
+<div class="modal-mask" id="modalMask"><div class="modal"><div class="modal-hd"><h3 id="modalTitle">新增缴纳单位</h3><button class="modal-close" onclick="closeModal()">&times;</button></div><div class="modal-bd">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px"><div class="fg"><label>单位名称 <span class="req">*</span></label><input type="text" id="mName" placeholder="单位全称" /></div><div class="fg"><label>社平基数（元/月） <span class="req">*</span></label><input type="number" id="mBase" placeholder="如 8433" min="1" step="1" /></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px"><div class="fg"><label>最低社保缴纳基数（元/月）</label><input type="number" id="mMinBase" placeholder="不填用全局默认" min="0" step="1" /></div><div class="fg"><label>夯实率阈值</label><div style="display:flex;align-items:center;gap:6px"><input type="number" id="mThreshold" step="1" min="1" max="100" style="width:80px;flex:0 0 auto" placeholder="不填用全局默认" /><span style="font-size:12px;color:var(--mt)">%</span></div></div></div>
+  <div class="rate-grid"><div><div class="rate-header">单位费率</div><div class="fg"><label>养老</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mCP" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div><div class="fg"><label>医疗</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mCM" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div><div class="fg"><label>工伤</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mCI" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div><div class="fg"><label>失业</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mCU" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div></div><div><div class="rate-header">个人费率</div><div class="fg"><label>养老</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mPP" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div><div class="fg"><label>医疗</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mPM" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div><div class="fg"><label>失业</label><div style="display:flex;align-items:center;gap:4px"><input type="number" id="mPU" step="0.01" min="0" /><span style="font-size:11px;color:var(--mt)">%</span></div></div></div></div>
+</div><div class="modal-ft"><button class="btn-del" id="mDelBtn" style="display:none" onclick="deleteCompany()">删除</button><button class="btn-cancel" onclick="closeModal()">取消</button><button class="btn-save" onclick="saveCompany()">保存</button></div></div></div>
+
+<div class="modal-mask" id="uploadMask"><div class="modal" style="width:580px"><div class="modal-hd"><h3>批量上传缴纳单位</h3><button class="modal-close" onclick="closeUploadModal()">&times;</button></div><div class="modal-bd">
+  <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()" ondragover="uploadDragOver(event)" ondragleave="uploadDragLeave()" ondrop="uploadDrop(event)"><div class="upload-icon">📂</div><p>点击或拖拽 Excel / CSV 文件到此处</p></div>
+  <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="handleFileSelect(this)" />
+  <div id="uploadPreview" style="display:none"><div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px"><span style="font-size:13px;font-weight:600" id="uploadPreviewTitle"></span><button onclick="clearUpload()" style="border:none;background:none;color:var(--mt);cursor:pointer;font-size:12px">重新选择</button></div><div class="upload-preview"><table><thead><tr id="uploadPreviewHead"></tr></thead><tbody id="uploadPreviewBody"></tbody></table></div></div>
+  <div class="upload-hint"><b>Excel/CSV 列：</b>单位名称 | 社平基数 | 最低基数 | 夯实率阈值% | 养老单位% | 医疗单位% | 工伤单位% | 失业单位% | 养老个人% | 医疗个人% | 失业个人%<br />最低基数和夯实率阈值留空则使用系统默认值。可先下载模板或批量下载当前数据。</div>
+</div><div class="modal-ft"><button class="btn-cancel" onclick="closeUploadModal()">取消</button><button class="btn-save" id="btnConfirmUpload" disabled onclick="confirmUpload()">导入</button></div></div></div>
+
+<div class="modal-mask" id="batchEditMask"><div class="modal" style="width:560px"><div class="modal-hd"><h3 id="batchEditTitle">批量修改</h3><button class="modal-close" onclick="closeBatchEditModal()">&times;</button></div><div class="modal-bd"><p style="font-size:12px;color:var(--mt);margin-bottom:14px">勾选字段并填入新值，<b>未勾选的字段保持原值</b>。</p><div class="bedit-field-list" id="beditFieldList"></div><div class="bedit-values" id="bedit_values" style="display:none"></div></div><div class="modal-ft"><button class="btn-cancel" onclick="closeBatchEditModal()">取消</button><button class="btn-save" onclick="applyBatchEdit()">应用</button></div></div></div>
+
+<div class="modal-mask" id="empUploadMask"><div class="modal" style="width:580px"><div class="modal-hd"><h3>Excel 批量上传员工</h3><button class="modal-close" onclick="closeEmpUploadModal()">&times;</button></div><div class="modal-bd">
+  <div class="upload-area" id="empUploadArea" onclick="document.getElementById('empFileInput').click()" ondragover="empDragOver(event)" ondragleave="empDragLeave()" ondrop="empDrop(event)"><div class="upload-icon">📊</div><p>点击或拖拽 Excel/CSV 文件到此处</p></div>
+  <input type="file" id="empFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleEmpFileSelect(this)" />
+  <div id="empUploadPreview" style="display:none"><div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px"><span style="font-size:13px;font-weight:600" id="empUploadTitle"></span><button onclick="clearEmpUpload()" style="border:none;background:none;color:var(--mt);cursor:pointer;font-size:12px">重新选择</button></div><div class="upload-preview"><table><thead><tr id="empUploadHead"></tr></thead><tbody id="empUploadBody"></tbody></table></div></div>
+  <div class="upload-hint"><b>格式：</b>工号|姓名|缴纳单位|岗位类别|月均工资<br />岗位类别需与系统名称一致。可先下载模板。</div>
+</div><div class="modal-ft"><button class="btn-cancel" onclick="closeEmpUploadModal()">取消</button><button class="btn-save" id="btnConfirmEmpUpload" disabled onclick="confirmEmpUpload()">导入</button></div></div></div>
+
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
